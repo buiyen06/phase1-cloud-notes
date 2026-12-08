@@ -29,15 +29,31 @@ function createNoteId(): string {
 export function CloudNotesApp() {
   const [notes, setNotes] = useState<Note[]>(SAMPLE_NOTES);
 
-  function handleAddNote(author: string, content: string) {
+  async function handleAddNote(author: string, content: string): Promise<void> {
+    // Tách nhịp xử lý ngắn để nút lưu kịp hiển thị trạng thái khóa và ngăn gửi lặp.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
     const newNote: Note = {
       id: createNoteId(),
       author,
       content,
       createdAt: formatLocalTimestamp(new Date()),
+      completed: false,
     };
 
     setNotes((prev) => [newNote, ...prev]);
+  }
+
+  function handleToggleComplete(id: string) {
+    setNotes((prev) =>
+      prev.map((note) =>
+        note.id === id ? { ...note, completed: !note.completed } : note
+      )
+    );
+  }
+
+  function handleDeleteNote(id: string) {
+    setNotes((prev) => prev.filter((note) => note.id !== id));
   }
 
   return (
@@ -47,7 +63,11 @@ export function CloudNotesApp() {
           <Header />
           <main className="space-y-6 sm:space-y-8">
             <NoteForm onAddNote={handleAddNote} />
-            <NoteList notes={notes} />
+            <NoteList
+              notes={notes}
+              onToggleComplete={handleToggleComplete}
+              onDeleteNote={handleDeleteNote}
+            />
           </main>
         </div>
       </div>

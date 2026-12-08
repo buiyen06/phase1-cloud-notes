@@ -9,6 +9,7 @@ export interface Note {
   author: string;
   content: string;
   createdAt: string;
+  completed: boolean;
 }
 
 /**

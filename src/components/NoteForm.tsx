@@ -1,7 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { BookmarkPlus, CheckCircle2, AlertCircle } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import {
+  AlertCircle,
+  BookmarkPlus,
+  CheckCircle2,
+  Loader2,
+} from "lucide-react";
 import { hasValidationErrors, validateNoteInput } from "@/lib/validation";
 import {
   MIN_AUTHOR_LENGTH,
@@ -10,21 +15,25 @@ import {
 } from "@/types/note";
 
 interface NoteFormProps {
-  onAddNote: (author: string, content: string) => void;
+  onAddNote: (author: string, content: string) => Promise<void> | void;
 }
 
 /**
- * Form nhập tên người gửi và nội dung ghi chú kèm validate phía Client.
+ * Form nhập tên người gửi và nội dung ghi chú kèm validate phía Client và khóa nút khi đang gửi.
  */
 export function NoteForm({ onAddNote }: NoteFormProps) {
   const [author, setAuthor] = useState("");
   const [content, setContent] = useState("");
   const [errors, setErrors] = useState<NoteFormErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [localSuccess, setLocalSuccess] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   function handleAuthorChange(value: string) {
     setAuthor(value);
     if (localSuccess) setLocalSuccess(null);
+    if (submitError) setSubmitError(null);
     if (errors.author && value.trim().length >= MIN_AUTHOR_LENGTH) {
       setErrors((prev) => ({ ...prev, author: undefined }));
     }
@@ -33,14 +42,18 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
   function handleContentChange(value: string) {
     setContent(value);
     if (localSuccess) setLocalSuccess(null);
+    if (submitError) setSubmitError(null);
     if (errors.content && value.trim().length >= MIN_CONTENT_LENGTH) {
       setErrors((prev) => ({ ...prev, content: undefined }));
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current || isSubmitting) return;
+
     setLocalSuccess(null);
+    setSubmitError(null);
 
     const validationErrors = validateNoteInput(author, content);
     if (hasValidationErrors(validationErrors)) {
@@ -48,13 +61,26 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
       return;
     }
 
-    onAddNote(author.trim(), content.trim());
-    setAuthor("");
-    setContent("");
-    setErrors({});
-    setLocalSuccess(
-      "Đã thêm ghi chú vào danh sách xem trước (Local). Dữ liệu chưa lưu lên máy chủ."
-    );
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      await onAddNote(author.trim(), content.trim());
+      setAuthor("");
+      setContent("");
+      setErrors({});
+      setLocalSuccess(
+        "Đã thêm ghi chú vào danh sách xem trước (Local). Dữ liệu chưa lưu lên máy chủ."
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "Không thể lưu ghi chú. Vui lòng thử lại.";
+      setSubmitError(message);
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -92,6 +118,7 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
             name="author"
             type="text"
             autoComplete="name"
+            readOnly={isSubmitting}
             value={author}
             onChange={(event) => handleAuthorChange(event.target.value)}
             placeholder="Ví dụ: Minh Anh"
@@ -131,6 +158,7 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
             id="note-content"
             name="content"
             rows={4}
+            readOnly={isSubmitting}
             value={content}
             onChange={(event) => handleContentChange(event.target.value)}
             placeholder="Nhập nội dung ghi chú của bạn..."
@@ -154,6 +182,32 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
           )}
         </div>
 
+        {isSubmitting && (
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-800"
+          >
+            <Loader2
+              className="h-4 w-4 shrink-0 animate-spin text-sky-600"
+              aria-hidden="true"
+            />
+            <span>Đang lưu ghi chú vào danh sách Local...</span>
+          </div>
+        )}
+
+        {submitError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+          >
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
+              aria-hidden="true"
+            />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         {localSuccess && (
           <div
             role="status"
@@ -170,10 +224,24 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
         <div className="pt-1">
           <button
             type="submit"
-            className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-base font-semibold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 active:bg-sky-800 sm:w-auto"
+            disabled={isSubmitting}
+            aria-busy={isSubmitting}
+            className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-base font-semibold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 active:bg-sky-800 disabled:cursor-not-allowed disabled:bg-sky-400 sm:w-auto"
           >
-            <BookmarkPlus className="h-5 w-5" aria-hidden="true" />
-            <span>Lưu ghi chú</span>
+            {isSubmitting ? (
+              <>
+                <Loader2
+                  className="h-5 w-5 animate-spin"
+                  aria-hidden="true"
+                />
+                <span>Đang lưu...</span>
+              </>
+            ) : (
+              <>
+                <BookmarkPlus className="h-5 w-5" aria-hidden="true" />
+                <span>Lưu ghi chú</span>
+              </>
+            )}
           </button>
         </div>
       </form>
