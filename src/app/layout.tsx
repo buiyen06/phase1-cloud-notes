@@ -11,7 +11,7 @@ const beVietnamPro = Be_Vietnam_Pro({
 
 export const metadata: Metadata = {
   title: "Cloud Notes",
-  description: "Ứng dụng ghi chú Cloud Notes v1.0 (giao diện Local)",
+  description: "Your little space for big ideas ✨ — Cloud Notes v1.0",
 };
 
 export const viewport: Viewport = {
@@ -26,7 +26,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" className={beVietnamPro.variable}>
-      <body className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 antialiased">
+      <body className="min-h-screen overflow-x-hidden text-slate-800 antialiased">
         {children}
       </body>
     </html>

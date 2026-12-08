@@ -7,4 +7,11 @@ html {
 body {
   font-family: var(--font-be-vietnam), ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
+  background: linear-gradient(
+    135deg,
+    #fffdf8 0%,
+    #f2f8ff 38%,
+    #f6f2ff 72%,
+    #fff4f9 100%
+  );
 }

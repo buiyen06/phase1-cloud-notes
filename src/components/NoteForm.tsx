@@ -6,6 +6,7 @@ import {
   BookmarkPlus,
   CheckCircle2,
   Loader2,
+  Sparkles,
 } from "lucide-react";
 import { hasValidationErrors, validateNoteInput } from "@/lib/validation";
 import {
@@ -15,11 +16,11 @@ import {
 } from "@/types/note";
 
 interface NoteFormProps {
-  onAddNote: (author: string, content: string) => Promise<void> | void;
+  onAddNote: (author: string, content: string) => Promise<void>;
 }
 
 /**
- * Form nhập tên người gửi và nội dung ghi chú kèm validate phía Client và khóa nút khi đang gửi.
+ * Form tạo ghi chú Cute Pastel gửi qua API /api/notes kèm validate và khóa nút khi gửi.
  */
 export function NoteForm({ onAddNote }: NoteFormProps) {
   const [author, setAuthor] = useState("");
@@ -27,13 +28,17 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
   const [errors, setErrors] = useState<NoteFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  const [localSuccess, setLocalSuccess] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  function clearFeedback() {
+    if (successMessage) setSuccessMessage(null);
+    if (submitError) setSubmitError(null);
+  }
 
   function handleAuthorChange(value: string) {
     setAuthor(value);
-    if (localSuccess) setLocalSuccess(null);
-    if (submitError) setSubmitError(null);
+    clearFeedback();
     if (errors.author && value.trim().length >= MIN_AUTHOR_LENGTH) {
       setErrors((prev) => ({ ...prev, author: undefined }));
     }
@@ -41,8 +46,7 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
 
   function handleContentChange(value: string) {
     setContent(value);
-    if (localSuccess) setLocalSuccess(null);
-    if (submitError) setSubmitError(null);
+    clearFeedback();
     if (errors.content && value.trim().length >= MIN_CONTENT_LENGTH) {
       setErrors((prev) => ({ ...prev, content: undefined }));
     }
@@ -52,7 +56,7 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
     event.preventDefault();
     if (submittingRef.current || isSubmitting) return;
 
-    setLocalSuccess(null);
+    setSuccessMessage(null);
     setSubmitError(null);
 
     const validationErrors = validateNoteInput(author, content);
@@ -68,9 +72,7 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
       setAuthor("");
       setContent("");
       setErrors({});
-      setLocalSuccess(
-        "Đã thêm ghi chú vào danh sách xem trước (Local). Dữ liệu chưa lưu lên máy chủ."
-      );
+      setSuccessMessage("Đã lưu ghi chú thành công lên Supabase.");
     } catch (error) {
       const message =
         error instanceof Error && error.message
@@ -86,28 +88,39 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
   return (
     <section
       aria-labelledby="note-form-heading"
-      className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6"
+      className="overflow-hidden rounded-3xl border border-violet-100/90 bg-white/95 shadow-sm transition-shadow duration-200 hover:shadow-md"
     >
-      <div className="mb-4">
-        <h2
-          id="note-form-heading"
-          className="text-lg font-semibold text-slate-900"
-        >
-          Tạo ghi chú mới
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Nhập tên người gửi và nội dung để thêm vào danh sách bên dưới.
-        </p>
+      <div className="border-b border-violet-100/70 bg-gradient-to-r from-sky-50/90 via-violet-50/75 to-pink-50/70 px-5 py-4 sm:px-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-violet-500 text-white shadow-xs">
+            <Sparkles className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h2
+              id="note-form-heading"
+              className="text-base font-semibold text-slate-800 sm:text-lg"
+            >
+              Create a New Note
+            </h2>
+            <p className="text-xs text-slate-500 sm:text-sm">
+              Nhập tên người gửi và nội dung để lưu lên Cloud Notes ✨
+            </p>
+          </div>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="space-y-4 p-5 sm:p-6"
+      >
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <label
               htmlFor="note-author"
               className="text-sm font-medium text-slate-700"
             >
-              Tên người gửi <span className="text-rose-600">*</span>
+              Tên người gửi <span className="text-rose-500">*</span>
             </label>
             <span className="text-xs text-slate-400">
               Tối thiểu {MIN_AUTHOR_LENGTH} ký tự
@@ -124,10 +137,10 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
             placeholder="Ví dụ: Minh Anh"
             aria-invalid={Boolean(errors.author)}
             aria-describedby={errors.author ? "note-author-error" : undefined}
-            className={`w-full rounded-xl border bg-slate-50/70 px-3.5 py-2.5 text-[16px] leading-6 text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 ${
+            className={`w-full rounded-2xl border bg-sky-50/30 px-4 py-2.5 text-[16px] leading-6 text-slate-800 placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 ${
               errors.author
                 ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200"
-                : "border-slate-300 focus:border-sky-500 focus:ring-sky-200"
+                : "border-sky-200/80 focus:border-violet-400 focus:ring-violet-200"
             }`}
           />
           {errors.author && (
@@ -148,7 +161,7 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
               htmlFor="note-content"
               className="text-sm font-medium text-slate-700"
             >
-              Nội dung ghi chú <span className="text-rose-600">*</span>
+              Nội dung ghi chú <span className="text-rose-500">*</span>
             </label>
             <span className="text-xs text-slate-400">
               Tối thiểu {MIN_CONTENT_LENGTH} ký tự
@@ -161,13 +174,13 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
             readOnly={isSubmitting}
             value={content}
             onChange={(event) => handleContentChange(event.target.value)}
-            placeholder="Nhập nội dung ghi chú của bạn..."
+            placeholder="Viết những ý tưởng dễ thương hoặc việc cần làm tại đây..."
             aria-invalid={Boolean(errors.content)}
             aria-describedby={errors.content ? "note-content-error" : undefined}
-            className={`w-full resize-y rounded-xl border bg-slate-50/70 px-3.5 py-2.5 text-[16px] leading-6 text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 ${
+            className={`w-full resize-y rounded-2xl border bg-sky-50/30 px-4 py-3 text-[16px] leading-6 text-slate-800 placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 ${
               errors.content
                 ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200"
-                : "border-slate-300 focus:border-sky-500 focus:ring-sky-200"
+                : "border-sky-200/80 focus:border-violet-400 focus:ring-violet-200"
             }`}
           />
           {errors.content && (
@@ -185,20 +198,20 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
         {isSubmitting && (
           <div
             role="status"
-            className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-800"
+            className="flex items-center gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-800"
           >
             <Loader2
               className="h-4 w-4 shrink-0 animate-spin text-sky-600"
               aria-hidden="true"
             />
-            <span>Đang lưu ghi chú vào danh sách Local...</span>
+            <span>Đang lưu ghi chú lên máy chủ...</span>
           </div>
         )}
 
         {submitError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+            className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-800"
           >
             <AlertCircle
               className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
@@ -208,25 +221,28 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
           </div>
         )}
 
-        {localSuccess && (
+        {successMessage && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800"
+            className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-sm text-emerald-900"
           >
             <CheckCircle2
               className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
               aria-hidden="true"
             />
-            <span>{localSuccess}</span>
+            <span>{successMessage}</span>
           </div>
         )}
 
-        <div className="pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <p className="text-xs text-slate-400">
+            Ghi chú mới nhất sẽ hiển thị ở đầu lưới bên dưới.
+          </p>
           <button
             type="submit"
             disabled={isSubmitting}
             aria-busy={isSubmitting}
-            className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-base font-semibold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 active:bg-sky-800 disabled:cursor-not-allowed disabled:bg-sky-400 sm:w-auto"
+            className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-500 to-violet-500 px-6 py-2.5 text-base font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-violet-400 focus:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-65 sm:w-auto"
           >
             {isSubmitting ? (
               <>
@@ -234,12 +250,12 @@ export function NoteForm({ onAddNote }: NoteFormProps) {
                   className="h-5 w-5 animate-spin"
                   aria-hidden="true"
                 />
-                <span>Đang lưu...</span>
+                <span>Saving...</span>
               </>
             ) : (
               <>
                 <BookmarkPlus className="h-5 w-5" aria-hidden="true" />
-                <span>Lưu ghi chú</span>
+                <span>Save Note</span>
               </>
             )}
           </button>

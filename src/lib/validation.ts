@@ -5,15 +5,15 @@ import {
 } from "@/types/note";
 
 /**
- * Kiểm tra dữ liệu đầu vào của form ghi chú theo quy tắc Mốc 1.1.
+ * Kiểm tra dữ liệu đầu vào dùng chung cho cả Client và Server API.
  */
 export function validateNoteInput(
-  author: string,
-  content: string
+  author: unknown,
+  content: unknown
 ): NoteFormErrors {
   const errors: NoteFormErrors = {};
-  const trimmedAuthor = author.trim();
-  const trimmedContent = content.trim();
+  const trimmedAuthor = typeof author === "string" ? author.trim() : "";
+  const trimmedContent = typeof content === "string" ? content.trim() : "";
 
   if (trimmedAuthor.length < MIN_AUTHOR_LENGTH) {
     errors.author = `Tên người gửi phải có ít nhất ${MIN_AUTHOR_LENGTH} ký tự.`;
@@ -31,4 +31,30 @@ export function validateNoteInput(
  */
 export function hasValidationErrors(errors: NoteFormErrors): boolean {
   return Boolean(errors.author || errors.content);
+}
+
+/**
+ * Xác thực ID bản ghi là số nguyên dương hợp lệ.
+ */
+export function parsePositiveNoteId(rawId: unknown): number | null {
+  if (typeof rawId === "number") {
+    return Number.isSafeInteger(rawId) && rawId > 0 ? rawId : null;
+  }
+
+  if (typeof rawId === "string" && /^\d+$/.test(rawId.trim())) {
+    const parsed = Number(rawId.trim());
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  return null;
+}
+
+/**
+ * Trích dòng đầu ngắn gọn làm tiêu đề hiển thị trên Note Card.
+ */
+export function resolveNoteTitle(content: string, id?: number): string {
+  const firstLine = content.trim().split(/\r?\n/)[0] ?? "";
+  if (!firstLine) return id ? `Cloud Note #${id}` : "Cloud Note";
+  if (firstLine.length <= 42) return firstLine;
+  return `${firstLine.slice(0, 39).trimEnd()}...`;
 }
