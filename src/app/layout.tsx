@@ -11,7 +11,7 @@ const beVietnamPro = Be_Vietnam_Pro({
 
 export const metadata: Metadata = {
   title: "Cloud Notes",
-  description: "Your little space for big ideas ✨ — Cloud Notes v1.0",
+  description: "Your little space for big ideas ✨ — Cloud Notes v1.1",
 };
 
 export const viewport: Viewport = {

@@ -105,7 +105,7 @@ export function Sidebar({
                   Cloud Notes
                 </span>
                 <span className="rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
-                  v1.0
+                  v1.1
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">Cute Pastel Notes</p>
