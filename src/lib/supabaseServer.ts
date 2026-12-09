@@ -9,9 +9,7 @@ export function createSupabaseServerClient(): SupabaseClient {
   const serverKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
   if (!supabaseUrl || !serverKey) {
-    throw new Error(
-      "Chưa cấu hình đầy đủ biến môi trường Supabase trong .env.local."
-    );
+    throw new Error("Thiếu cấu hình kết nối máy chủ cơ sở dữ liệu.");
   }
 
   return createClient(supabaseUrl, serverKey, {

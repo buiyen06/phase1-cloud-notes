@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -31,7 +31,7 @@ interface NoteListProps {
   isLoading: boolean;
   loadError: string | null;
   actionError: string | null;
-  busyNoteId: number | null;
+  busyNoteIds: number[];
   favoriteIds: number[];
   activeNav: NoteNavFilter;
   statusFilter: NoteStatusFilter;
@@ -41,7 +41,7 @@ interface NoteListProps {
   onToggleDone: (note: Note) => Promise<void>;
   onToggleFavorite: (id: number) => void;
   onEditNote: (id: number, author: string, content: string) => Promise<boolean>;
-  onDeleteNote: (id: number) => Promise<void>;
+  onDeleteNote: (id: number) => Promise<boolean>;
 }
 
 const NAV_HEADINGS: Record<NoteNavFilter, string> = {
@@ -79,6 +79,23 @@ const PASTEL_CARD_STYLES: Record<
   },
 };
 
+function getAvatarInitial(author: string): string {
+  const trimmed = author.trim();
+  if (!trimmed) return "?";
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+    const segmenter = new Intl.Segmenter("vi", { granularity: "grapheme" });
+    const firstSegment = segmenter
+      .segment(trimmed)
+      [Symbol.iterator]()
+      .next().value;
+    if (firstSegment?.segment) {
+      return firstSegment.segment.toUpperCase();
+    }
+  }
+  const firstCodePoint = Array.from(trimmed)[0];
+  return firstCodePoint ? firstCodePoint.toUpperCase() : "?";
+}
+
 function formatCreatedAt(createdAt: string, fallbackDate: string): string {
   const date = new Date(createdAt);
   if (Number.isNaN(date.getTime())) {
@@ -105,7 +122,7 @@ export function NoteList({
   isLoading,
   loadError,
   actionError,
-  busyNoteId,
+  busyNoteIds,
   favoriteIds,
   activeNav,
   statusFilter,
@@ -122,13 +139,19 @@ export function NoteList({
   const [editContent, setEditContent] = useState("");
   const [editErrors, setEditErrors] = useState<NoteFormErrors>({});
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const inFlightNoteIdsRef = useRef<Set<number>>(new Set());
 
   const isFiltered =
     activeNav !== "all" ||
     statusFilter !== "all" ||
     searchQuery.trim().length > 0;
 
+  function isNoteBusy(id: number): boolean {
+    return inFlightNoteIdsRef.current.has(id) || busyNoteIds.includes(id);
+  }
+
   function startEditing(note: Note) {
+    if (isNoteBusy(note.id)) return;
     setPendingDeleteId(null);
     setEditingId(note.id);
     setEditAuthor(note.author);
@@ -136,22 +159,54 @@ export function NoteList({
     setEditErrors({});
   }
 
-  function cancelEditing() {
-    setEditingId(null);
+  function cancelEditing(id: number) {
+    if (isNoteBusy(id)) return;
+    setEditingId((prev) => (prev === id ? null : prev));
     setEditErrors({});
   }
 
+  async function toggleDone(note: Note) {
+    if (isNoteBusy(note.id)) return;
+    inFlightNoteIdsRef.current.add(note.id);
+    try {
+      await onToggleDone(note);
+    } finally {
+      inFlightNoteIdsRef.current.delete(note.id);
+    }
+  }
+
   async function saveEdit(id: number) {
+    if (isNoteBusy(id)) return;
+
     const validationErrors = validateNoteInput(editAuthor, editContent);
     if (hasValidationErrors(validationErrors)) {
       setEditErrors(validationErrors);
       return;
     }
 
-    const ok = await onEditNote(id, editAuthor.trim(), editContent.trim());
-    if (ok) {
-      setEditingId(null);
-      setEditErrors({});
+    inFlightNoteIdsRef.current.add(id);
+    try {
+      const ok = await onEditNote(id, editAuthor.trim(), editContent.trim());
+      if (ok) {
+        setEditingId((prev) => (prev === id ? null : prev));
+        setEditErrors({});
+      }
+    } finally {
+      inFlightNoteIdsRef.current.delete(id);
+    }
+  }
+
+  async function confirmDelete(id: number) {
+    if (isNoteBusy(id)) return;
+
+    inFlightNoteIdsRef.current.add(id);
+    try {
+      const ok = await onDeleteNote(id);
+      if (ok) {
+        setPendingDeleteId((prev) => (prev === id ? null : prev));
+      }
+    } finally {
+      inFlightNoteIdsRef.current.delete(id);
     }
   }
 
@@ -215,9 +270,8 @@ export function NoteList({
         >
           <p className="font-semibold">{loadError}</p>
           <p className="mx-auto max-w-lg text-xs text-rose-700">
-            Hãy tạo project trên Supabase, chạy file SQL{" "}
-            <code>supabase/schema.sql</code> trong SQL Editor và dán 3 biến kết
-            nối vào <code>.env.local</code> rồi bấm tải lại.
+            Không thể kết nối tới máy chủ lưu trữ lúc này. Vui lòng kiểm tra kết
+            nối mạng hoặc bấm thử tải lại sau ít phút.
           </p>
           <button
             type="button"
@@ -254,10 +308,10 @@ export function NoteList({
       ) : (
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {notes.map((note) => {
-            const avatarLetter = note.author.charAt(0).toUpperCase() || "?";
+            const avatarLetter = getAvatarInitial(note.author);
             const isEditing = editingId === note.id;
             const isConfirmingDelete = pendingDeleteId === note.id;
-            const isBusy = busyNoteId === note.id;
+            const isBusy = busyNoteIds.includes(note.id);
             const isFavorite = favoriteIds.includes(note.id);
             const themeKey = THEME_ROTATION[note.id % THEME_ROTATION.length];
             const theme = PASTEL_CARD_STYLES[themeKey];
@@ -445,7 +499,7 @@ export function NoteList({
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={cancelEditing}
+                        onClick={() => cancelEditing(note.id)}
                         className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -454,6 +508,7 @@ export function NoteList({
                       <button
                         type="button"
                         disabled={isBusy}
+                        aria-busy={isBusy}
                         onClick={() => void saveEdit(note.id)}
                         className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-xl bg-gradient-to-r from-sky-500 to-violet-500 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:shadow-xs disabled:opacity-60"
                       >
@@ -466,8 +521,9 @@ export function NoteList({
                       <button
                         type="button"
                         disabled={isBusy}
+                        aria-busy={isBusy}
                         aria-pressed={note.is_done}
-                        onClick={() => void onToggleDone(note)}
+                        onClick={() => void toggleDone(note)}
                         className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 ${
                           note.is_done
                             ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -501,10 +557,8 @@ export function NoteList({
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={async () => {
-                              await onDeleteNote(note.id);
-                              setPendingDeleteId(null);
-                            }}
+                            aria-busy={isBusy}
+                            onClick={() => void confirmDelete(note.id)}
                             className="inline-flex min-h-[36px] cursor-pointer items-center rounded-xl bg-rose-500 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-600 disabled:opacity-60"
                           >
                             {isBusy ? "Deleting..." : "Confirm"}
@@ -536,6 +590,7 @@ export function NoteList({
                             type="button"
                             disabled={isBusy}
                             onClick={() => {
+                              if (isBusy) return;
                               setEditingId(null);
                               setPendingDeleteId(note.id);
                             }}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { CheckCircle2, Home, Sparkles, Star, X } from "lucide-react";
 import { CuteCloudLogo } from "@/components/CuteCloudLogo";
 import type { NoteNavFilter } from "@/types/note";
@@ -71,6 +72,17 @@ export function Sidebar({
     onCloseMobile();
   }
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onCloseMobile();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileOpen, onCloseMobile]);
+
   const statusMeta =
     connectionStatus === "connected"
       ? {
@@ -88,13 +100,13 @@ export function Sidebar({
         }
       : {
           title: "Chưa kết nối DB",
-          desc: "Cần cấu hình 3 biến môi trường Supabase trong .env.local.",
+          desc: "Không thể kết nối tới cơ sở dữ liệu đám mây. Vui lòng thử tải lại.",
           box: "border-rose-200/80 bg-gradient-to-br from-rose-50/80 via-amber-50/50 to-white",
           icon: "text-rose-500",
         };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white/90 px-4 py-5 backdrop-blur-md">
+    <div className="flex h-full flex-col justify-between overflow-y-auto bg-white/90 px-4 py-5 backdrop-blur-md">
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2">
@@ -184,7 +196,7 @@ export function Sidebar({
   return (
     <>
       <aside className="hidden lg:block lg:w-68 lg:shrink-0">
-        <div className="sticky top-0 h-screen border-r border-violet-100/80 bg-white/80">
+        <div className="sticky top-0 h-dvh border-r border-violet-100/80 bg-white/80">
           {sidebarContent}
         </div>
       </aside>

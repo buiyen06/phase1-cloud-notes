@@ -5,6 +5,28 @@ import {
 } from "@/types/note";
 
 /**
+ * Kiểm tra tên người gửi dùng chung cho cả Client và Server API.
+ */
+export function validateAuthorInput(author: unknown): string | undefined {
+  const trimmedAuthor = typeof author === "string" ? author.trim() : "";
+  if (trimmedAuthor.length < MIN_AUTHOR_LENGTH) {
+    return `Tên người gửi phải có ít nhất ${MIN_AUTHOR_LENGTH} ký tự.`;
+  }
+  return undefined;
+}
+
+/**
+ * Kiểm tra nội dung ghi chú dùng chung cho cả Client và Server API.
+ */
+export function validateContentInput(content: unknown): string | undefined {
+  const trimmedContent = typeof content === "string" ? content.trim() : "";
+  if (trimmedContent.length < MIN_CONTENT_LENGTH) {
+    return `Nội dung ghi chú phải có ít nhất ${MIN_CONTENT_LENGTH} ký tự.`;
+  }
+  return undefined;
+}
+
+/**
  * Kiểm tra dữ liệu đầu vào dùng chung cho cả Client và Server API.
  */
 export function validateNoteInput(
@@ -12,15 +34,15 @@ export function validateNoteInput(
   content: unknown
 ): NoteFormErrors {
   const errors: NoteFormErrors = {};
-  const trimmedAuthor = typeof author === "string" ? author.trim() : "";
-  const trimmedContent = typeof content === "string" ? content.trim() : "";
+  const authorError = validateAuthorInput(author);
+  const contentError = validateContentInput(content);
 
-  if (trimmedAuthor.length < MIN_AUTHOR_LENGTH) {
-    errors.author = `Tên người gửi phải có ít nhất ${MIN_AUTHOR_LENGTH} ký tự.`;
+  if (authorError) {
+    errors.author = authorError;
   }
 
-  if (trimmedContent.length < MIN_CONTENT_LENGTH) {
-    errors.content = `Nội dung ghi chú phải có ít nhất ${MIN_CONTENT_LENGTH} ký tự.`;
+  if (contentError) {
+    errors.content = contentError;
   }
 
   return errors;
@@ -47,14 +69,4 @@ export function parsePositiveNoteId(rawId: unknown): number | null {
   }
 
   return null;
-}
-
-/**
- * Trích dòng đầu ngắn gọn làm tiêu đề hiển thị trên Note Card.
- */
-export function resolveNoteTitle(content: string, id?: number): string {
-  const firstLine = content.trim().split(/\r?\n/)[0] ?? "";
-  if (!firstLine) return id ? `Cloud Note #${id}` : "Cloud Note";
-  if (firstLine.length <= 42) return firstLine;
-  return `${firstLine.slice(0, 39).trimEnd()}...`;
 }

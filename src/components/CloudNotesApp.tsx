@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Header } from "@/components/Header";
 import { NoteForm } from "@/components/NoteForm";
 import { NoteList } from "@/components/NoteList";
@@ -53,11 +53,25 @@ function readStoredFavorites(): number[] {
     const saved = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
     if (!saved) return [];
     const parsed = JSON.parse(saved) as unknown;
-    return Array.isArray(parsed)
-      ? parsed.filter((id) => typeof id === "number")
-      : [];
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(
+      new Set(
+        parsed.filter(
+          (id): id is number =>
+            typeof id === "number" && Number.isSafeInteger(id) && id > 0
+        )
+      )
+    );
   } catch {
     return [];
+  }
+}
+
+function writeStoredFavorites(ids: number[]): void {
+  try {
+    window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(ids));
+  } catch {
+    // ignore localStorage write errors
   }
 }
 
@@ -72,7 +86,10 @@ export function CloudNotesApp() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [busyNoteId, setBusyNoteId] = useState<number | null>(null);
+  const [busyNoteIds, setBusyNoteIds] = useState<number[]>([]);
+  const busyNoteIdsRef = useRef<Set<number>>(new Set());
+  const favoriteIdsRef = useRef<number[]>([]);
+  const retryInFlightRef = useRef(false);
 
   const [activeNav, setActiveNav] = useState<NoteNavFilter>("all");
   const [statusFilter, setStatusFilter] = useState<NoteStatusFilter>("all");
@@ -85,14 +102,23 @@ export function CloudNotesApp() {
     fetchNotesFromApi()
       .then((list) => {
         if (!active) return;
-        setFavoriteIds(readStoredFavorites());
+        const validIds = new Set(list.map((note) => note.id));
+        const stored = readStoredFavorites();
+        const cleaned = stored.filter((id) => validIds.has(id));
+        favoriteIdsRef.current = cleaned;
+        setFavoriteIds(cleaned);
+        if (cleaned.length !== stored.length) {
+          writeStoredFavorites(cleaned);
+        }
         setNotes(list);
         setLoadError(null);
         setConnectionStatus("connected");
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setFavoriteIds(readStoredFavorites());
+        const stored = readStoredFavorites();
+        favoriteIdsRef.current = stored;
+        setFavoriteIds(stored);
         const message =
           error instanceof Error
             ? error.message
@@ -110,12 +136,22 @@ export function CloudNotesApp() {
   }, []);
 
   async function handleRetryLoad() {
+    if (retryInFlightRef.current) return;
+    retryInFlightRef.current = true;
     setIsLoading(true);
     setLoadError(null);
     setConnectionStatus("checking");
 
     try {
       const list = await fetchNotesFromApi();
+      const validIds = new Set(list.map((note) => note.id));
+      const stored = readStoredFavorites();
+      const cleaned = stored.filter((id) => validIds.has(id));
+      favoriteIdsRef.current = cleaned;
+      setFavoriteIds(cleaned);
+      if (cleaned.length !== stored.length) {
+        writeStoredFavorites(cleaned);
+      }
       setNotes(list);
       setConnectionStatus("connected");
     } catch (error) {
@@ -126,6 +162,7 @@ export function CloudNotesApp() {
       setLoadError(message);
       setConnectionStatus("error");
     } finally {
+      retryInFlightRef.current = false;
       setIsLoading(false);
     }
   }
@@ -188,17 +225,25 @@ export function CloudNotesApp() {
   }
 
   function handleToggleFavorite(id: number) {
-    setFavoriteIds((prev) => {
-      const next = prev.includes(id)
-        ? prev.filter((item) => item !== id)
-        : [...prev, id];
-      try {
-        window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore localStorage write errors
-      }
-      return next;
-    });
+    const prev = favoriteIdsRef.current;
+    const next = prev.includes(id)
+      ? prev.filter((item) => item !== id)
+      : [...prev, id];
+    favoriteIdsRef.current = next;
+    setFavoriteIds(next);
+    writeStoredFavorites(next);
+  }
+
+  function markNoteBusy(id: number): boolean {
+    if (busyNoteIdsRef.current.has(id)) return false;
+    busyNoteIdsRef.current.add(id);
+    setBusyNoteIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    return true;
+  }
+
+  function unmarkNoteBusy(id: number): void {
+    busyNoteIdsRef.current.delete(id);
+    setBusyNoteIds((prev) => prev.filter((item) => item !== id));
   }
 
   async function handleAddNote(author: string, content: string): Promise<void> {
@@ -227,8 +272,8 @@ export function CloudNotesApp() {
   }
 
   async function handleToggleDone(targetNote: Note): Promise<void> {
+    if (!markNoteBusy(targetNote.id)) return;
     setActionError(null);
-    setBusyNoteId(targetNote.id);
 
     try {
       const response = await fetch("/api/notes", {
@@ -266,7 +311,7 @@ export function CloudNotesApp() {
           : "Có lỗi xảy ra khi cập nhật ghi chú.";
       setActionError(message);
     } finally {
-      setBusyNoteId(null);
+      unmarkNoteBusy(targetNote.id);
     }
   }
 
@@ -275,8 +320,8 @@ export function CloudNotesApp() {
     author: string,
     content: string
   ): Promise<boolean> {
+    if (!markNoteBusy(id)) return false;
     setActionError(null);
-    setBusyNoteId(id);
 
     try {
       const response = await fetch("/api/notes", {
@@ -308,13 +353,13 @@ export function CloudNotesApp() {
       setActionError(message);
       return false;
     } finally {
-      setBusyNoteId(null);
+      unmarkNoteBusy(id);
     }
   }
 
-  async function handleDeleteNote(id: number): Promise<void> {
+  async function handleDeleteNote(id: number): Promise<boolean> {
+    if (!markNoteBusy(id)) return false;
     setActionError(null);
-    setBusyNoteId(id);
 
     try {
       const response = await fetch(`/api/notes?id=${id}`, {
@@ -328,14 +373,24 @@ export function CloudNotesApp() {
       }
 
       setNotes((prev) => prev.filter((note) => note.id !== id));
+      if (favoriteIdsRef.current.includes(id)) {
+        const nextFavorites = favoriteIdsRef.current.filter(
+          (item) => item !== id
+        );
+        favoriteIdsRef.current = nextFavorites;
+        setFavoriteIds(nextFavorites);
+        writeStoredFavorites(nextFavorites);
+      }
+      return true;
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
           : "Có lỗi xảy ra khi xóa ghi chú.";
       setActionError(message);
+      return false;
     } finally {
-      setBusyNoteId(null);
+      unmarkNoteBusy(id);
     }
   }
 
@@ -346,7 +401,7 @@ export function CloudNotesApp() {
   }
 
   return (
-    <div className="relative flex min-h-screen overflow-x-hidden">
+    <div className="relative flex min-h-screen overflow-x-clip">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed -top-24 -left-24 h-72 w-72 rounded-full bg-sky-200/30 blur-3xl"
@@ -395,7 +450,7 @@ export function CloudNotesApp() {
               isLoading={isLoading}
               loadError={loadError}
               actionError={actionError}
-              busyNoteId={busyNoteId}
+              busyNoteIds={busyNoteIds}
               favoriteIds={favoriteIds}
               activeNav={activeNav}
               statusFilter={statusFilter}

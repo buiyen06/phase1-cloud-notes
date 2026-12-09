@@ -26,7 +26,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" className={beVietnamPro.variable}>
-      <body className="min-h-screen overflow-x-hidden text-slate-800 antialiased">
+      <body className="min-h-screen overflow-x-clip text-slate-800 antialiased">
         {children}
       </body>
     </html>

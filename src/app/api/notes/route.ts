@@ -3,6 +3,8 @@ import { createSupabaseServerClient } from "@/lib/supabaseServer";
 import {
   hasValidationErrors,
   parsePositiveNoteId,
+  validateAuthorInput,
+  validateContentInput,
   validateNoteInput,
 } from "@/lib/validation";
 
@@ -46,9 +48,11 @@ export async function GET() {
 
     return NextResponse.json({ notes: data ?? [] }, { status: 200 });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Lỗi máy chủ khi tải ghi chú.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[GET /api/notes]", err);
+    return NextResponse.json(
+      { error: "Không thể tải danh sách ghi chú từ máy chủ." },
+      { status: 500 }
+    );
   }
 }
 
@@ -95,14 +99,16 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ note: data }, { status: 201 });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Lỗi máy chủ khi lưu ghi chú.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[POST /api/notes]", err);
+    return NextResponse.json(
+      { error: "Không thể lưu ghi chú lên máy chủ." },
+      { status: 500 }
+    );
   }
 }
 
 /**
- * PATCH /api/notes: Cập nhật trạng thái is_done hoặc nội dung author/content theo id.
+ * PATCH /api/notes: Cập nhật từng phần hoặc toàn bộ is_done, author, content theo id.
  */
 export async function PATCH(request: NextRequest) {
   const body = await parseJsonBody(request);
@@ -133,20 +139,37 @@ export async function PATCH(request: NextRequest) {
     updates.is_done = body.is_done;
   }
 
-  if (body.author !== undefined || body.content !== undefined) {
-    const errors = validateNoteInput(body.author, body.content);
-    if (hasValidationErrors(errors)) {
-      return NextResponse.json(
-        {
-          error:
-            errors.author || errors.content || "Dữ liệu cập nhật không hợp lệ.",
-          errors,
-        },
-        { status: 400 }
-      );
+  const fieldErrors: { author?: string; content?: string } = {};
+
+  if (body.author !== undefined) {
+    const authorError = validateAuthorInput(body.author);
+    if (authorError) {
+      fieldErrors.author = authorError;
+    } else {
+      updates.author = String(body.author).trim();
     }
-    updates.author = String(body.author).trim();
-    updates.content = String(body.content).trim();
+  }
+
+  if (body.content !== undefined) {
+    const contentError = validateContentInput(body.content);
+    if (contentError) {
+      fieldErrors.content = contentError;
+    } else {
+      updates.content = String(body.content).trim();
+    }
+  }
+
+  if (hasValidationErrors(fieldErrors)) {
+    return NextResponse.json(
+      {
+        error:
+          fieldErrors.author ||
+          fieldErrors.content ||
+          "Dữ liệu cập nhật không hợp lệ.",
+        errors: fieldErrors,
+      },
+      { status: 400 }
+    );
   }
 
   if (Object.keys(updates).length === 0) {
@@ -181,9 +204,11 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ note: data }, { status: 200 });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Lỗi máy chủ khi cập nhật ghi chú.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[PATCH /api/notes]", err);
+    return NextResponse.json(
+      { error: "Không thể cập nhật ghi chú trên máy chủ." },
+      { status: 500 }
+    );
   }
 }
 
@@ -191,8 +216,10 @@ export async function PATCH(request: NextRequest) {
  * DELETE /api/notes: Xóa ghi chú theo id (query ?id= hoặc JSON body { id }).
  */
 export async function DELETE(request: NextRequest) {
-  const queryId = request.nextUrl.searchParams.get("id");
-  const body = queryId ? null : await parseJsonBody(request);
+  const rawQueryId = request.nextUrl.searchParams.get("id");
+  const queryId =
+    rawQueryId !== null && rawQueryId.trim() !== "" ? rawQueryId : null;
+  const body = queryId !== null ? null : await parseJsonBody(request);
   const id = parsePositiveNoteId(queryId ?? body?.id);
 
   if (!id) {
@@ -227,8 +254,10 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ deletedId: data.id, note: data }, { status: 200 });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Lỗi máy chủ khi xóa ghi chú.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[DELETE /api/notes]", err);
+    return NextResponse.json(
+      { error: "Không thể xóa ghi chú trên máy chủ." },
+      { status: 500 }
+    );
   }
 }
