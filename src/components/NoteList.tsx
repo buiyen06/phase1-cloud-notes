@@ -79,13 +79,16 @@ const PASTEL_CARD_STYLES: Record<
   },
 };
 
+const GRAPHEME_SEGMENTER =
+  typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter("vi", { granularity: "grapheme" })
+    : null;
+
 function getAvatarInitial(author: string): string {
   const trimmed = author.trim();
   if (!trimmed) return "?";
-  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
-    const segmenter = new Intl.Segmenter("vi", { granularity: "grapheme" });
-    const firstSegment = segmenter
-      .segment(trimmed)
+  if (GRAPHEME_SEGMENTER) {
+    const firstSegment = GRAPHEME_SEGMENTER.segment(trimmed)
       [Symbol.iterator]()
       .next().value;
     if (firstSegment?.segment) {
@@ -194,6 +197,17 @@ export function NoteList({
     } finally {
       inFlightNoteIdsRef.current.delete(id);
     }
+  }
+
+  function startDeleting(id: number) {
+    if (isNoteBusy(id)) return;
+    setEditingId(null);
+    setPendingDeleteId(id);
+  }
+
+  function cancelDelete(id: number) {
+    if (isNoteBusy(id)) return;
+    setPendingDeleteId((prev) => (prev === id ? null : prev));
   }
 
   async function confirmDelete(id: number) {
@@ -566,7 +580,7 @@ export function NoteList({
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => setPendingDeleteId(null)}
+                            onClick={() => cancelDelete(note.id)}
                             className="inline-flex min-h-[36px] cursor-pointer items-center rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
                           >
                             Cancel
@@ -589,11 +603,7 @@ export function NoteList({
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => {
-                              if (isBusy) return;
-                              setEditingId(null);
-                              setPendingDeleteId(note.id);
-                            }}
+                            onClick={() => startDeleting(note.id)}
                             className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-xl border border-pink-200 bg-pink-50/90 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-pink-100 active:scale-95 disabled:opacity-60"
                           >
                             <Trash2

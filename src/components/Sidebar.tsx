@@ -203,6 +203,7 @@ export function Sidebar({
 
       {mobileOpen && (
         <div
+          id="mobile-navigation-drawer"
           className="fixed inset-0 z-50 flex lg:hidden"
           role="dialog"
           aria-modal="true"

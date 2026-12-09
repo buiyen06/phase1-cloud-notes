@@ -12,6 +12,7 @@ interface HeaderProps {
   onSelectNav: (nav: NoteNavFilter) => void;
   statusFilter: NoteStatusFilter;
   onSelectStatus: (status: NoteStatusFilter) => void;
+  mobileMenuOpen: boolean;
   onOpenMobileMenu: () => void;
   connectionStatus: ConnectionStatus;
   counts: {
@@ -43,6 +44,7 @@ export function Header({
   onSelectNav,
   statusFilter,
   onSelectStatus,
+  mobileMenuOpen,
   onOpenMobileMenu,
   connectionStatus,
   counts,
@@ -74,6 +76,8 @@ export function Header({
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Mở menu điều hướng"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation-drawer"
             className="mt-1 inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-violet-100 bg-violet-50/70 text-violet-700 transition hover:bg-violet-100 active:scale-95 lg:hidden"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
