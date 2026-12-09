@@ -2,7 +2,7 @@
 
 ## 1. Thông tin sản phẩm
 - **GitHub Repo (Public):** https://github.com/buiyen06/phase1-cloud-notes
-- **Web Live (Vercel):** <!-- TODO: Thay bằng đường dẫn Vercel thực tế của bạn trước khi nộp --> https://<ten-du-an>.vercel.app
+- **Web Live (Vercel):** https://phase1-cloud-notes.vercel.app
 - **Ảnh chụp bảng `cloud_notes` trên Supabase:** `docs/supabase_proof.png`
 
 ## 2. Trả lời ngắn 4 câu hỏi hiểu luồng

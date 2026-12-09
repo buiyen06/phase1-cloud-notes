@@ -18,3 +18,9 @@ Các nguyên tắc bắt buộc cần tuân thủ trong suốt quá trình phát
 ## 4. Không báo thành công giả
 - Luôn **validate dữ liệu đầu vào ở cả Client và Server**.
 - **Chỉ báo thành công** cho người dùng (hoặc cập nhật UI/trạng thái hoàn tất) khi API trả về kết quả thành công thực tế; nếu có lỗi phải bắt và hiển thị thông báo trung thực.
+
+## 5. Chuẩn Form, Bảo mật Bundle & QA Giao diện
+- **Chống gửi đúp khi submit:** Dùng khóa đồng bộ (`useRef`) kết hợp state `isSubmitting`, vô hiệu hóa nút trong lúc xử lý và luôn khôi phục nút ở khối `finally`.
+- **Chống rò chuỗi nhạy cảm ra Client:** Không đưa `SUPABASE_SERVICE_ROLE_KEY` hay chuỗi `SERVICE_ROLE` vào Client Component, JSX hoặc thông báo lỗi trả về trình duyệt; mọi truy cập `service_role` chỉ nằm trong `src/app/api/` hoặc helper phía Server.
+- **Trạng thái kết nối trung thực:** Chỉ hiển thị `Cloud Mode` sau khi API kiểm tra DB trả về HTTP `200`; không hiển thị lỗi cấu hình DB khi đang chạy chế độ Local.
+- **Chuẩn Mobile & Console sạch:** Mọi `<input>` / `<textarea>` (kể cả tìm kiếm và sửa tại chỗ) giữ `font-size >= 16px`; luôn có `src/app/favicon.ico` để không lỗi `404`; kiểm tra không tràn ngang trên `390×844` và `1440×900`.
